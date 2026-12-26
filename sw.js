@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unit-base-pic-v2';
+const CACHE_NAME = 'unit-base-pic-v3';
 const URLS_TO_CACHE = [
   './',
   './index.html',
