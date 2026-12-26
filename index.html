@@ -39,7 +39,7 @@ button:active{transform:translateY(1px)}
 .note{font-size:12px;line-height:1.9;color:var(--mute);margin:10px 0 0}
 #status{font-size:13px;line-height:1.8;margin-top:10px;font-weight:700;text-align:center}
 #photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#photos:empty::after{content:"هنوز عکسی برای این واحد ثبت نشده است.";grid-column:1/-1;text-align:center;color:var(--mute);font-size:13px;padding:18px;border:1px dashed #bfc5cc;border-radius:9px}
+#photos:empty::after{content:"عکسی برای نمایش نیست.";grid-column:1/-1;text-align:center;color:var(--mute);font-size:13px;padding:18px;border:1px dashed #bfc5cc;border-radius:9px}
 .photo{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
 .photo img{width:100%;height:135px;object-fit:cover;display:block;background:#15181b}
 .photo .meta{padding:8px;font-size:12px;direction:ltr;text-align:left;overflow-wrap:anywhere;border-top:3px solid var(--orange)}
@@ -108,7 +108,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
 </style>
 </head>
 <body>
-<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۸</p></div></header>
+<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۱۰</p></div></header>
 <main>
 <div class="screen on" id="s-shot">
 <div class="finder"><strong id="activeUnit">—</strong><span id="activeHint">هنوز واحدی انتخاب نشده</span></div>
@@ -132,6 +132,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
 <div class="screen" id="s-gal">
 <section class="card">
   <h2>عکس‌های ثبت‌شده <span id="unitTitle"></span></h2>
+  <div class="chips" id="filters" style="margin-bottom:12px"></div>
   <div id="photos"></div>
 </section>
 </div>
@@ -151,7 +152,9 @@ nav button.on{color:var(--orange);background:var(--s2)}
 <section class="card">
   <h2>خروجی و انتقال به کامپیوتر</h2>
   <div class="actions">
-    <button class="secondary" id="exportUnit">دریافت ZIP این واحد</button>
+    <label for="exportSelect" style="margin:0">انتخاب واحد برای خروجی</label>
+    <select id="exportSelect"></select>
+    <button class="secondary" id="exportUnit">دریافت ZIP واحد انتخاب‌شده</button>
     <button class="secondary" id="exportAll">دریافت ZIP همه واحدها</button>
   </div>
 </section>
@@ -195,10 +198,27 @@ async function refresh(){
  $('next').textContent=pad(list.length?Math.max(...list.map(p=>p.seq))+1:1);
  $('activeUnit').textContent=currentUnit||'—';
  $('activeHint').textContent=currentUnit?(desc[currentUnit]||'واحد فعال'):'هنوز واحدی انتخاب نشده';
- $('unitTitle').textContent=currentUnit?'— '+currentUnit:'';
+ renderGallery(all);
+}
+const picked=new Set();
+function renderGallery(all){
+ const names=[...new Set([...units,...all.map(p=>p.unit)])];
+ const sel=$('exportSelect'),keep=sel.value||currentUnit;
+ sel.innerHTML='';sel.add(new Option('انتخاب کنید...',''));
+ for(const u of names){const n=all.filter(p=>p.unit===u).length;sel.add(new Option(u+(desc[u]?' - '+desc[u]:'')+' ('+n+' عکس)',u));}
+ sel.value=names.includes(keep)?keep:'';
+ for(const u of picked)if(!names.includes(u))picked.delete(u);
+ $('filters').innerHTML='';
+ for(const u of ['',...names]){
+  const b=document.createElement('button'),n=u?all.filter(p=>p.unit===u).length:all.length;
+  b.type='button';b.textContent=(u||'همه')+' ('+n+')';b.classList.toggle('on',u?picked.has(u):!picked.size);
+  b.setAttribute('aria-pressed',b.classList.contains('on'));
+  b.onclick=()=>{if(!u)picked.clear();else if(!picked.delete(u))picked.add(u);renderGallery(all);};
+  $('filters').append(b);
+ }
+ const list=all.filter(p=>!picked.size||picked.has(p.unit)).sort((a,b)=>a.unit.localeCompare(b.unit)||b.seq-a.seq);
+ $('unitTitle').textContent='— '+list.length+' عکس';
  const box=$('photos');box.innerHTML='';
- if(!list.length){return;}
- list.sort((a,b)=>b.seq-a.seq);
  for(const p of list){
   const card=document.createElement('div');card.className='photo';
   const img=document.createElement('img');const url=URL.createObjectURL(p.blob);img.src=url;img.onload=()=>URL.revokeObjectURL(url);
@@ -276,7 +296,7 @@ async function makeZip(items,filename){
  const centralSize=central.reduce((s,a)=>s+a.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(items.length),...u16(items.length),...u32(centralSize),...u32(offset),...u16(0)]);
  const blob=new Blob([...parts,...central,end],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-$('exportUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}const a=(await allPhotos()).filter(p=>p.unit===currentUnit);await makeZip(a,currentUnit+'_photos.zip');};
+$('exportUnit').onclick=async()=>{const u=$('exportSelect').value;if(!u){alert('ابتدا واحد را از لیست انتخاب کنید.');return;}await makeZip((await allPhotos()).filter(p=>p.unit===u),u+'_photos.zip');};
 $('exportAll').onclick=async()=>{const a=await allPhotos();await makeZip(a,'all_units_photos.zip');};
 $('clearUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}if(!confirm('تمام عکس‌های واحد '+currentUnit+' حذف شوند؟'))return;const a=(await allPhotos()).filter(p=>p.unit===currentUnit);for(const p of a)await deletePhoto(p.id);await refresh();$('status').textContent='عکس‌های واحد '+currentUnit+' حذف شدند.';};
 const UNITS_KEY='unit-list';
@@ -321,6 +341,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
  document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
  scrollTo(0,0);
+ if(b.dataset.s==='s-gal'||b.dataset.s==='s-out')refresh();
 });
 $('clearAll').onclick=async()=>{
  const n=(await allPhotos()).length;
