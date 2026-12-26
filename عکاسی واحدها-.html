@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#173b32">
+<title>عکاسی و مستندسازی واحدها</title>
+<style>
+:root{--green:#173b32;--green2:#24634f;--red:#b64035;--bg:#f2f5f3;--card:#fff;--text:#17231e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+header{background:var(--green);color:white;padding:20px 16px 18px;text-align:center}
+header h1{font-size:20px;margin:0 0 7px}header p{font-size:12px;margin:0;opacity:.85}
+main{max-width:680px;margin:auto;padding:14px}
+.card{background:var(--card);border-radius:14px;padding:16px;margin:0 0 13px;box-shadow:0 2px 9px #13291c0d}
+label{display:block;font-size:13px;font-weight:bold;margin:0 0 8px}
+input[type=text],input[type=number]{width:100%;padding:13px;border:1px solid #ccd6d0;border-radius:10px;font:16px Tahoma;direction:ltr;text-align:left}
+.row{display:flex;gap:9px;align-items:end}.row>div{flex:1;min-width:0}
+button{border:0;border-radius:11px;padding:13px 15px;font: bold 14px Tahoma;cursor:pointer}
+.primary{background:var(--green2);color:white;width:100%;font-size:16px;padding:17px}
+.secondary{background:#e5eee9;color:var(--green)}.danger{background:#fae8e6;color:#9e2f27}
+.capture{display:block;position:relative;overflow:hidden;margin-top:12px}
+.capture input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.stats{display:flex;gap:10px}.stat{flex:1;background:#edf3ef;border-radius:10px;padding:12px;text-align:center}
+.stat strong{display:block;font-size:23px;color:var(--green)}.stat span{font-size:11px;color:#52645a}
+.note{font-size:12px;line-height:1.9;color:#52645a;margin:10px 0 0}
+#status{font-size:13px;line-height:1.8;margin-top:10px;color:var(--green)}
+#photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.photo{border:1px solid #e1e8e3;border-radius:11px;overflow:hidden;background:white}
+.photo img{width:100%;height:135px;object-fit:cover;display:block;background:#e8eeea}
+.photo .meta{padding:8px;font-size:11px;direction:ltr;text-align:left;overflow-wrap:anywhere}
+.photo .meta small{display:block;color:#63746a;margin-top:4px}
+.photo button{margin:0 8px 8px;padding:8px 10px;font-size:11px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+h2{font-size:15px;margin:0 0 13px}
+hr{border:0;border-top:1px solid #edf0ed;margin:14px 0}
+.empty{text-align:center;color:#718077;font-size:13px;padding:18px}
+footer{text-align:center;color:#718077;font-size:11px;padding:4px 10px 25px}
+</style>
+</head>
+<body>
+<header><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار</p></header>
+<main>
+<section class="card">
+  <label for="unitSelect">انتخاب واحد از لیست</label>
+  <div class="row">
+    <div><select id="unitSelect" style="width:100%;padding:13px;border:1px solid #ccd6d0;border-radius:10px;font:15px Tahoma;background:white">
+      <option value="">انتخاب کنید...</option>
+      <option value="UR">UR</option>
+      <option value="ELK">ELK
+</option>
+      <option value="MEK">MEK</option>
+      <option value="KLTE">KLTE</option>
+      <option value="LOJ">LOJ</option>
+      <option value="ISG">ISG</option>
+      <option value="ADM">ADM</option>
+      <option value="OTHER">سایر واحدها (نام دلخواه)</option>
+    </select></div>
+    <div style="flex:0 0 112px"><button class="secondary" id="setUnit" style="width:100%">انتخاب واحد</button></div>
+  </div>
+  <div id="customUnitBox" style="display:none;margin-top:12px">
+    <label for="customUnit">نام یا کد واحد دلخواه</label>
+    <input id="customUnit" type="text" placeholder="مثلاً FOIL" maxlength="30" autocomplete="off">
+  </div>
+  <p class="note">واحد را از فهرست انتخاب کنید. با انتخاب واحد جدید، شماره‌گذاری آن واحد از 001 شروع می‌شود و در بازگشت به واحد قبلی ادامه پیدا می‌کند.</p>
+</section>
+<section class="card">
+  <div class="stats">
+    <div class="stat"><strong id="count">0</strong><span>عکس‌های این واحد</span></div>
+    <div class="stat"><strong id="next">001</strong><span>شماره عکس بعدی</span></div>
+    <div class="stat"><strong>500 KB</strong><span>حداکثر حجم هر عکس</span></div>
+  </div>
+  <label class="capture">
+    <button class="primary" type="button">📷 گرفتن عکس</button>
+    <input id="camera" type="file" accept="image/*" capture="environment">
+  </label>
+  <div id="status" aria-live="polite">ابتدا نام واحد را انتخاب کنید.</div>
+  <p class="note">عکس پس از ثبت به JPG تبدیل و در صورت نیاز فشرده می‌شود تا حجم آن حداکثر 500 کیلوبایت باشد.</p>
+</section>
+<section class="card">
+  <h2>خروجی و انتقال به کامپیوتر</h2>
+  <div class="actions">
+    <button class="secondary" id="exportUnit">دریافت ZIP این واحد</button>
+    <button class="secondary" id="exportAll">دریافت ZIP همه واحدها</button>
+  </div>
+  <p class="note">فایل ZIP را در پوشه Downloads موبایل پیدا کنید و با کابل USB، بلوتوث یا پیام‌رسان به کامپیوتر منتقل کنید.</p>
+</section>
+<section class="card">
+  <h2>عکس‌های ثبت‌شده <span id="unitTitle" style="font-weight:normal;color:#66776d"></span></h2>
+  <div id="photos"><div class="empty">هنوز عکسی ثبت نشده است.</div></div>
+</section>
+<section class="card">
+  <h2>مدیریت اطلاعات</h2>
+  <button class="danger" id="clearUnit">حذف تمام عکس‌های این واحد</button>
+  <p class="note">حذف عکس‌ها برگشت‌پذیر نیست. قبل از پاک‌کردن، از عکس‌ها خروجی ZIP بگیرید.</p>
+</section>
+</main>
+<footer>این برنامه بدون اینترنت کار می‌کند. اطلاعات تا زمان پاک‌کردن داده‌های مرورگر روی همین گوشی می‌ماند.</footer>
+<script>
+const DB_NAME='unit-photo-capture-db', STORE='photos';
+let db, currentUnit='';
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{
+ const req=indexedDB.open(DB_NAME,1);
+ req.onupgradeneeded=()=>{const d=req.result; if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});s.createIndex('unit','unit',{unique:false});}};
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+});}
+function allPhotos(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function savePhoto(p){return new Promise((resolve,reject)=>{const r=db.transaction(STORE,'readwrite').objectStore(STORE).add(p);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function deletePhoto(id){return new Promise((resolve,reject)=>{const r=db.transaction(STORE,'readwrite').objectStore(STORE).delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
+function cleanUnit(s){return s.trim().replace(/[^a-zA-Z0-9_-]/g,'_').replace(/_+/g,'_').slice(0,30);}
+function pad(n){return String(n).padStart(3,'0');}
+async function refresh(){
+ const all=await allPhotos(), list=all.filter(p=>p.unit===currentUnit).sort((a,b)=>a.seq-b.seq);
+ $('count').textContent=list.length;
+ $('next').textContent=pad(list.length?Math.max(...list.map(p=>p.seq))+1:1);
+ $('unitTitle').textContent=currentUnit?'— '+currentUnit:'';
+ const box=$('photos');box.innerHTML='';
+ if(!list.length){box.innerHTML='<div class="empty">برای این واحد هنوز عکسی ثبت نشده است.</div>';return;}
+ list.sort((a,b)=>b.seq-a.seq);
+ for(const p of list){
+  const card=document.createElement('div');card.className='photo';
+  const img=document.createElement('img');const url=URL.createObjectURL(p.blob);img.src=url;img.onload=()=>URL.revokeObjectURL(url);
+  const meta=document.createElement('div');meta.className='meta';meta.innerHTML='<b>'+p.name+'</b><small>'+Math.round(p.blob.size/1024)+' KB</small>';
+  const del=document.createElement('button');del.className='danger';del.textContent='حذف عکس';
+  del.onclick=async()=>{if(confirm('این عکس حذف شود؟')){await deletePhoto(p.id);await refresh();}};
+  card.append(img,meta,del);box.append(card);
+ }
+}
+async function compressImage(file){
+ const bitmap=await createImageBitmap(file);
+ let w=bitmap.width,h=bitmap.height,max=2000;
+ if(Math.max(w,h)>max){const k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+ for(let resize=0;resize<8;resize++){
+  canvas.width=w;canvas.height=h;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(bitmap,0,0,w,h);
+  for(let q=.86;q>=.42;q-=.07){
+   const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',q));
+   if(blob&&blob.size<=500*1024){bitmap.close();return blob;}
+  }
+  w=Math.round(w*.82);h=Math.round(h*.82);
+ }
+ bitmap.close();throw new Error('فشرده‌سازی عکس به حجم مجاز ممکن نشد.');
+}
+$('unitSelect').addEventListener('change',()=>{
+ $('customUnitBox').style.display=$('unitSelect').value==='OTHER'?'block':'none';
+});
+$('setUnit').onclick=async()=>{
+ const selected=$('unitSelect').value;
+ const v=cleanUnit(selected==='OTHER'?$('customUnit').value:selected);
+ if(!selected || !v){alert('لطفاً یک واحد از فهرست انتخاب کنید و در صورت انتخاب «سایر»، نام آن را وارد کنید.');return;}
+ currentUnit=v;await refresh();$('status').textContent='واحد فعال: '+v+' — آماده عکاسی هستید.';
+};
+$('camera').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ if(!currentUnit){alert('ابتدا نام واحد را وارد و روی «انتخاب واحد» بزنید.');e.target.value='';return;}
+ try{
+  $('status').textContent='در حال آماده‌سازی و فشرده‌سازی عکس...';
+  const blob=await compressImage(file),all=await allPhotos(),list=all.filter(p=>p.unit===currentUnit);
+  const seq=list.length?Math.max(...list.map(p=>p.seq))+1:1;
+  const name=currentUnit+'-'+pad(seq)+'.jpg';
+  await savePhoto({unit:currentUnit,seq,name,blob,createdAt:new Date().toISOString()});
+  $('status').textContent='ثبت شد: '+name+' ('+Math.round(blob.size/1024)+' KB)';
+  await refresh();
+ }catch(err){alert('خطا در ثبت عکس: '+err.message);$('status').textContent='ثبت عکس انجام نشد.';}
+ e.target.value='';
+});
+function crc32(data){let c=-1;for(let i=0;i<data.length;i++){c^=data[i];for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xEDB88320:0);}return(c^-1)>>>0;}
+function u16(n){return [n&255,(n>>>8)&255];}function u32(n){return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];}
+async function makeZip(items,filename){
+ if(!items.length){alert('عکسی برای خروجی گرفتن وجود ندارد.');return;}
+ const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+ for(const p of items){
+  const name=enc.encode(p.name),data=new Uint8Array(await p.blob.arrayBuffer()),crc=crc32(data);
+  const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...name]);
+  parts.push(local,data);
+  const cen=new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset),...name]);
+  central.push(cen);offset+=local.length+data.length;
+ }
+ const centralSize=central.reduce((s,a)=>s+a.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(items.length),...u16(items.length),...u32(centralSize),...u32(offset),...u16(0)]);
+ const blob=new Blob([...parts,...central,end],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$('exportUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}const a=(await allPhotos()).filter(p=>p.unit===currentUnit);await makeZip(a,currentUnit+'_photos.zip');};
+$('exportAll').onclick=async()=>{const a=await allPhotos();await makeZip(a,'all_units_photos.zip');};
+$('clearUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}if(!confirm('تمام عکس‌های واحد '+currentUnit+' حذف شوند؟'))return;const a=(await allPhotos()).filter(p=>p.unit===currentUnit);for(const p of a)await deletePhoto(p.id);await refresh();$('status').textContent='عکس‌های واحد '+currentUnit+' حذف شدند.';};
+(async()=>{try{db=await openDB();await refresh();}catch(e){$('status').textContent='مرورگر اجازه ذخیره‌سازی محلی را نداد. لطفاً فایل را با Chrome باز کنید.';}})();
+</script>
+</body></html>
