@@ -84,6 +84,15 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:var
 nav button{flex:1;background:none;color:var(--mute);font-size:11px;padding:4px;min-height:56px}
 nav button i{display:block;font-style:normal;font-size:21px;line-height:1.5}
 nav button.on{color:var(--orange);background:var(--s2)}
+#cam{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#cam[hidden]{display:none}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain;transition:opacity .12s}
+#cam video.flash{opacity:.15}
+.cambar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;color:#fff;font-weight:700}
+#camInfo{text-align:center;font-size:13px}
+#shutter{width:78px;height:78px;border-radius:50%;background:var(--orange);border:5px solid #000;box-shadow:0 0 0 3px var(--orange);padding:0;flex:none}
+#shutter:disabled{opacity:.4}
+.cambar .secondary{min-width:72px}
 </style>
 </head>
 <body>
@@ -149,6 +158,11 @@ nav button.on{color:var(--orange);background:var(--s2)}
 <footer>این برنامه بدون اینترنت کار می‌کند. اطلاعات تا زمان پاک‌کردن داده‌های مرورگر روی همین گوشی می‌ماند.</footer>
 </div>
 </main>
+<div id="cam" hidden>
+<div class="cambar"><button type="button" class="secondary" id="camClose">بستن</button><div id="camInfo" aria-live="polite"></div><button type="button" class="secondary" id="torch" hidden>چراغ</button></div>
+<video id="video" autoplay playsinline muted></video>
+<div class="cambar" style="justify-content:center"><button type="button" id="shutter" aria-label="گرفتن عکس"></button></div>
+</div>
 <nav>
 <button type="button" class="on" data-s="s-shot"><i>📷</i>عکاسی</button>
 <button type="button" data-s="s-gal"><i>🖼️</i>گالری</button>
@@ -213,20 +227,50 @@ $('setUnit').onclick=async()=>{
  currentUnit=v;await refresh();
  $('chips').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===selected));
 };
+async function store(file){
+ $('status').textContent='در حال آماده‌سازی و فشرده‌سازی عکس...';
+ const unit=currentUnit,blob=await compressImage(file),list=(await allPhotos()).filter(p=>p.unit===unit);
+ const seq=list.length?Math.max(...list.map(p=>p.seq))+1:1,name=unit+'-'+pad(seq)+'.jpg';
+ await savePhoto({unit,seq,name,blob,createdAt:new Date().toISOString()});
+ $('status').textContent='ثبت شد: '+name+' ('+Math.round(blob.size/1024)+' KB)';
+ await refresh();
+ return name;
+}
 $('camera').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
- if(!currentUnit){alert('ابتدا نام واحد را وارد و روی «انتخاب واحد» بزنید.');e.target.value='';return;}
- try{
-  $('status').textContent='در حال آماده‌سازی و فشرده‌سازی عکس...';
-  const blob=await compressImage(file),all=await allPhotos(),list=all.filter(p=>p.unit===currentUnit);
-  const seq=list.length?Math.max(...list.map(p=>p.seq))+1:1;
-  const name=currentUnit+'-'+pad(seq)+'.jpg';
-  await savePhoto({unit:currentUnit,seq,name,blob,createdAt:new Date().toISOString()});
-  $('status').textContent='ثبت شد: '+name+' ('+Math.round(blob.size/1024)+' KB)';
-  await refresh();
- }catch(err){alert('خطا در ثبت عکس: '+err.message);$('status').textContent='ثبت عکس انجام نشد.';}
+ if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');e.target.value='';return;}
+ try{await store(file);}catch(err){alert('خطا در ثبت عکس: '+err.message);$('status').textContent='ثبت عکس انجام نشد.';}
  e.target.value='';
 });
+let stream=null,opening=false,busy=false,torchOn=false,useNative=!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+function closeCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;torchOn=false;$('cam').hidden=true;}
+async function openCam(){
+ if(opening||stream)return;opening=true;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});
+  $('video').srcObject=stream;$('cam').hidden=false;$('camInfo').textContent='واحد '+currentUnit;
+  const t=stream.getVideoTracks()[0];$('torch').hidden=!(t.getCapabilities&&t.getCapabilities().torch);
+ }catch(err){useNative=true;alert('دوربین داخل برنامه باز نشد. دوباره دکمه دوربین را بزنید تا دوربین گوشی باز شود.');}
+ opening=false;
+}
+$('camera').addEventListener('click',e=>{
+ if(!currentUnit){e.preventDefault();alert('ابتدا یک واحد را انتخاب کنید.');return;}
+ if(!useNative){e.preventDefault();openCam();}
+});
+$('shutter').onclick=async()=>{
+ const v=$('video');if(busy||!v.videoWidth)return;busy=true;$('shutter').disabled=true;
+ try{
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  v.classList.add('flash');setTimeout(()=>v.classList.remove('flash'),120);
+  const shot=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+  const name=await store(shot);$('camInfo').textContent='ذخیره شد: '+name;
+  if(navigator.vibrate)navigator.vibrate(40);
+ }catch(err){alert('خطا در ثبت عکس: '+err.message);}
+ busy=false;$('shutter').disabled=false;
+};
+$('torch').onclick=async()=>{try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;}catch(e){}};
+$('camClose').onclick=closeCam;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeCam();});
 function crc32(data){let c=-1;for(let i=0;i<data.length;i++){c^=data[i];for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xEDB88320:0);}return(c^-1)>>>0;}
 function u16(n){return [n&255,(n>>>8)&255];}function u32(n){return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];}
 async function makeZip(items,filename){
