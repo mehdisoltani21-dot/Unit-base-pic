@@ -1,8 +1,9 @@
-const CACHE_NAME = 'unit-base-pic-v1';
+const CACHE_NAME = 'unit-base-pic-v2';
 const URLS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
+  './vazirmatn.woff2',
   './icon-192.png',
   './icon-512.png'
 ];
