@@ -122,7 +122,7 @@ header{color:var(--ink)}
 </style>
 </head>
 <body>
-<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۱۱</p></div>
+<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۱۲</p></div>
 <button type="button" id="menuBtn" aria-label="منو" aria-expanded="false">⋮</button>
 <div id="menu" hidden>
 <label>تم برنامه</label>
@@ -183,7 +183,7 @@ header{color:var(--ink)}
 </section>
 <section class="card">
   <h2>مدیریت اطلاعات</h2>
-  <button class="danger" id="clearUnit">حذف تمام عکس‌های این واحد</button>
+  <button class="danger" id="clearUnit">حذف عکس‌های واحد انتخاب‌شده</button>
   <button type="button" class="danger" id="clearAll">حذف همه عکس‌های همه واحدها</button>
 </section>
 <footer>این برنامه بدون اینترنت کار می‌کند. اطلاعات تا زمان پاک‌کردن داده‌های مرورگر روی همین گوشی می‌ماند.</footer>
@@ -322,7 +322,15 @@ async function makeZip(items,filename){
 }
 $('exportUnit').onclick=async()=>{const u=$('exportSelect').value;if(!u){alert('ابتدا واحد را از لیست انتخاب کنید.');return;}await makeZip((await allPhotos()).filter(p=>p.unit===u),u+'_photos.zip');};
 $('exportAll').onclick=async()=>{const a=await allPhotos();await makeZip(a,'all_units_photos.zip');};
-$('clearUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}if(!confirm('تمام عکس‌های واحد '+currentUnit+' حذف شوند؟'))return;const a=(await allPhotos()).filter(p=>p.unit===currentUnit);for(const p of a)await deletePhoto(p.id);await refresh();$('status').textContent='عکس‌های واحد '+currentUnit+' حذف شدند.';};
+$('clearUnit').onclick=async()=>{
+ const u=$('exportSelect').value;
+ if(!u){alert('ابتدا واحد را از لیست بالا انتخاب کنید.');return;}
+ const a=(await allPhotos()).filter(p=>p.unit===u);
+ if(!a.length){alert('واحد '+u+' عکسی ندارد.');return;}
+ if(!confirm('همه '+a.length+' عکس واحد '+u+' حذف شوند؟'))return;
+ for(const p of a)await deletePhoto(p.id);
+ await refresh();alert(a.length+' عکس واحد '+u+' حذف شد.');
+};
 const UNITS_KEY='unit-list';
 let units=[],desc={};
 try{desc=JSON.parse(localStorage.getItem('unit-desc'))||{};}catch(e){}
