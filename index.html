@@ -99,10 +99,15 @@ nav button.on{color:var(--orange);background:var(--s2)}
 .urow b{overflow-wrap:anywhere}.urow button{min-height:40px;flex:none}
 #addUnit{width:100%;margin-top:9px}
 #newUnit{direction:rtl;text-align:right}
+#newUnit,#newDesc{direction:rtl;text-align:right;unicode-bidi:plaintext}
+#newDesc{margin-top:9px}
+.urow{flex-wrap:wrap}.urow b{flex:1;min-width:0}
+.urow input[type=text]{flex:0 0 100%;direction:rtl;text-align:right;height:42px;font-size:14px}
+.finder #activeHint{font-size:16px;font-weight:700;color:var(--ink);max-width:82%;text-align:center;line-height:1.6;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۶</p></div></header>
+<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۷</p></div></header>
 <main>
 <div class="screen on" id="s-shot">
 <div class="finder"><strong id="activeUnit">—</strong><span id="activeHint">هنوز واحدی انتخاب نشده</span></div>
@@ -133,6 +138,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
 <section class="card">
   <h2>افزودن واحد</h2>
   <input id="newUnit" type="text" placeholder="نام یا کد واحد" maxlength="30" autocomplete="off">
+  <input id="newDesc" type="text" placeholder="توضیحات، مثلاً واحد تولید" maxlength="60" autocomplete="off">
   <button type="button" class="secondary" id="addUnit">افزودن</button>
 </section>
 <section class="card">
@@ -186,7 +192,7 @@ async function refresh(){
  $('count').textContent=list.length;
  $('next').textContent=pad(list.length?Math.max(...list.map(p=>p.seq))+1:1);
  $('activeUnit').textContent=currentUnit||'—';
- $('activeHint').textContent=currentUnit?'واحد فعال':'هنوز واحدی انتخاب نشده';
+ $('activeHint').textContent=currentUnit?(desc[currentUnit]||'واحد فعال'):'هنوز واحدی انتخاب نشده';
  $('unitTitle').textContent=currentUnit?'— '+currentUnit:'';
  const box=$('photos');box.innerHTML='';
  if(!list.length){return;}
@@ -272,7 +278,9 @@ $('exportUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واح
 $('exportAll').onclick=async()=>{const a=await allPhotos();await makeZip(a,'all_units_photos.zip');};
 $('clearUnit').onclick=async()=>{if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}if(!confirm('تمام عکس‌های واحد '+currentUnit+' حذف شوند؟'))return;const a=(await allPhotos()).filter(p=>p.unit===currentUnit);for(const p of a)await deletePhoto(p.id);await refresh();$('status').textContent='عکس‌های واحد '+currentUnit+' حذف شدند.';};
 const UNITS_KEY='unit-list';
-let units=[];
+let units=[],desc={};
+try{desc=JSON.parse(localStorage.getItem('unit-desc'))||{};}catch(e){}
+function saveDesc(u,text){desc[u]=text.trim();try{localStorage.setItem('unit-desc',JSON.stringify(desc));}catch(e){alert('ذخیره توضیحات ممکن نشد.');}}
 function saveUnits(){try{localStorage.setItem(UNITS_KEY,JSON.stringify(units));}catch(e){alert('ذخیره فهرست واحدها ممکن نشد.');}}
 async function loadUnits(){
  try{units=JSON.parse(localStorage.getItem(UNITS_KEY));}catch(e){units=null;}
@@ -288,7 +296,9 @@ function renderUnits(){
   const row=document.createElement('div');row.className='urow';
   const name=document.createElement('b');name.textContent=u;
   const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='حذف';del.onclick=()=>removeUnit(u);
-  row.append(name,del);$('unitList').append(row);
+  const d=document.createElement('input');d.type='text';d.value=desc[u]||'';d.placeholder='توضیحات';d.maxLength=60;d.setAttribute('aria-label','توضیحات '+u);
+  d.oninput=()=>{saveDesc(u,d.value);if(u===currentUnit)$('activeHint').textContent=desc[u]||'واحد فعال';};
+  row.append(name,del,d);$('unitList').append(row);
  }
 }
 async function removeUnit(u){
@@ -303,7 +313,7 @@ $('addUnit').onclick=()=>{
  const v=cleanUnit($('newUnit').value);
  if(!v.replace(/_/g,'')){alert('نام واحد را وارد کنید.');return;}
  if(units.some(u=>u.toLowerCase()===v.toLowerCase())){alert('این واحد از قبل وجود دارد.');return;}
- units.push(v);saveUnits();$('newUnit').value='';renderUnits();
+ units.push(v);saveUnits();if($('newDesc').value.trim())saveDesc(v,$('newDesc').value);$('newUnit').value='';$('newDesc').value='';renderUnits();
 };
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
