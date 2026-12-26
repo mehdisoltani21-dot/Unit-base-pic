@@ -105,10 +105,33 @@ nav button.on{color:var(--orange);background:var(--s2)}
 .urow input[type=text]{flex:0 0 100%;direction:rtl;text-align:right;height:42px;font-size:14px}
 .finder #activeHint{font-size:16px;font-weight:700;color:var(--ink);max-width:82%;text-align:center;line-height:1.6;overflow-wrap:anywhere}
 #clearAll{width:100%;margin-top:9px;background:#8f2a21;border-color:#8f2a21;color:#fff}
+header>div:not(#menu){flex:1;min-width:0}
+#menuBtn{background:none;color:var(--ink);font-size:26px;width:44px;min-height:44px;padding:0;flex:none}
+#menu{position:absolute;top:100%;left:10px;width:min(280px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 12px 30px #0006;text-align:right}
+#menu[hidden]{display:none}
+#menu button{width:100%}
+.themes{display:flex;gap:8px;margin-bottom:12px}
+.themes button.on{background:var(--orange);color:#1a1208;border-color:var(--orange)}
+#openUnits{margin-bottom:14px}
+#maxKB{margin-bottom:8px}
+.finder #activeHint{color:#f5f0e8}.finder span{color:#a89a86}
+html[data-theme=light]{--body:#fff;--ink:#2a2118;--mute:#6f6254;--bg:#f5f0e8;--card:#fff;--s2:#f3ede3;--line:#ddd2c0;--red:#b4332a;color-scheme:light}
+html[data-theme=light] nav button.on{color:#8a5200}
+html[data-theme=light] #unitTitle{color:var(--mute)}
+header{color:var(--ink)}
 </style>
 </head>
 <body>
-<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۱۰</p></div></header>
+<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۱۱</p></div>
+<button type="button" id="menuBtn" aria-label="منو" aria-expanded="false">⋮</button>
+<div id="menu" hidden>
+<label>تم برنامه</label>
+<div class="themes"><button type="button" class="secondary" data-t="dark">تیره</button><button type="button" class="secondary" data-t="light">روشن</button></div>
+<button type="button" class="secondary" id="openUnits">🏭 مدیریت واحدها</button>
+<label for="maxKB">حداکثر حجم هر عکس (کیلوبایت)</label>
+<input id="maxKB" type="number" inputmode="numeric" min="50" max="3000" step="50">
+<button type="button" class="secondary" id="saveKB">ذخیره حجم</button>
+</div></header>
 <main>
 <div class="screen on" id="s-shot">
 <div class="finder"><strong id="activeUnit">—</strong><span id="activeHint">هنوز واحدی انتخاب نشده</span></div>
@@ -120,7 +143,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
   <div class="stats">
     <div class="stat"><strong id="count">0</strong><span>عکس‌های این واحد</span></div>
     <div class="stat"><strong id="next">001</strong><span>شماره عکس بعدی</span></div>
-    <div class="stat"><strong>500 KB</strong><span>حداکثر حجم هر عکس</span></div>
+    <div class="stat"><strong id="kbStat">500 KB</strong><span>حداکثر حجم هر عکس</span></div>
   </div>
   <label class="capture">
     <button class="primary" type="button" id="captureBtn" aria-label="گرفتن عکس">📷</button>
@@ -174,13 +197,14 @@ nav button.on{color:var(--orange);background:var(--s2)}
 <nav>
 <button type="button" class="on" data-s="s-shot"><i>📷</i>عکاسی</button>
 <button type="button" data-s="s-gal"><i>🖼️</i>گالری</button>
-<button type="button" data-s="s-units"><i>🏭</i>واحدها</button>
 <button type="button" data-s="s-out"><i>📤</i>خروجی</button>
 </nav>
 
 <script>
 const DB_NAME='unit-photo-capture-db', STORE='photos';
 let db, currentUnit='';
+let maxKB=500;
+try{const n=Number(localStorage.getItem('max-kb'));if(n>=50&&n<=3000)maxKB=n;}catch(e){}
 const $=id=>document.getElementById(id);
 function openDB(){return new Promise((resolve,reject)=>{
  const req=indexedDB.open(DB_NAME,1);
@@ -230,14 +254,14 @@ function renderGallery(all){
 }
 async function compressImage(file){
  const bitmap=await createImageBitmap(file);
- let w=bitmap.width,h=bitmap.height,max=2000;
+ let w=bitmap.width,h=bitmap.height,max=2560;
  if(Math.max(w,h)>max){const k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
  for(let resize=0;resize<8;resize++){
   canvas.width=w;canvas.height=h;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(bitmap,0,0,w,h);
-  for(let q=.86;q>=.42;q-=.07){
+  for(let q=.94;q>=.42;q-=.07){
    const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',q));
-   if(blob&&blob.size<=500*1024){bitmap.close();return blob;}
+   if(blob&&blob.size<=maxKB*1024){bitmap.close();return blob;}
   }
   w=Math.round(w*.82);h=Math.round(h*.82);
  }
@@ -257,7 +281,7 @@ function closeCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=nul
 async function openCam(){
  if(opening||stream)return;opening=true;
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1920}}});
   $('video').srcObject=stream;$('cam').hidden=false;$('camInfo').textContent='واحد '+currentUnit;
   const t=stream.getVideoTracks()[0];$('torch').hidden=!(t.getCapabilities&&t.getCapabilities().torch);
  }catch(err){closeCam();alert('دوربین باز نشد ('+err.name+'). اجازه دوربین را بررسی کنید و سایت را در Chrome یا Safari باز کنید.');}
@@ -272,7 +296,7 @@ $('shutter').onclick=async()=>{
  try{
   const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
   v.classList.add('flash');setTimeout(()=>v.classList.remove('flash'),120);
-  const shot=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+  const shot=await new Promise(r=>c.toBlob(r,'image/jpeg',.97));
   const name=await store(shot);$('camInfo').textContent='ذخیره شد: '+name;
   if(navigator.vibrate)navigator.vibrate(40);
  }catch(err){alert('خطا در ثبت عکس: '+err.message);}
@@ -337,12 +361,32 @@ $('addUnit').onclick=()=>{
  if(units.some(u=>u.toLowerCase()===v.toLowerCase())){alert('این واحد از قبل وجود دارد.');return;}
  units.push(v);saveUnits();if($('newDesc').value.trim())saveDesc(v,$('newDesc').value);$('newUnit').value='';$('newDesc').value='';renderUnits();
 };
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
- document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
+function showScreen(id){
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.s===id));
+ document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===id));
  scrollTo(0,0);
- if(b.dataset.s==='s-gal'||b.dataset.s==='s-out')refresh();
-});
+ if(id==='s-gal'||id==='s-out')refresh();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showScreen(b.dataset.s));
+function read(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function write(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function setMenu(open){$('menu').hidden=!open;$('menuBtn').setAttribute('aria-expanded',open);if(open)$('maxKB').value=maxKB;}
+$('menuBtn').onclick=()=>setMenu($('menu').hidden);
+document.addEventListener('click',e=>{if(!e.target.closest('#menu,#menuBtn'))setMenu(false);});
+$('openUnits').onclick=()=>{setMenu(false);showScreen('s-units');};
+function setTheme(t){
+ document.documentElement.dataset.theme=t;write('theme',t);
+ document.querySelector('meta[name=theme-color]').content=t==='light'?'#ffffff':'#14110c';
+ document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+setTheme(read('theme')==='light'?'light':'dark');
+$('kbStat').textContent=maxKB+' KB';
+$('saveKB').onclick=()=>{
+ const n=Math.round(Number($('maxKB').value));
+ if(!(n>=50&&n<=3000)){alert('عددی بین ۵۰ تا ۳۰۰۰ وارد کنید.');return;}
+ maxKB=n;write('max-kb',n);$('kbStat').textContent=n+' KB';setMenu(false);
+};
 $('clearAll').onclick=async()=>{
  const n=(await allPhotos()).length;
  if(!n){alert('عکسی برای حذف وجود ندارد.');return;}
