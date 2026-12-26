@@ -49,8 +49,7 @@ footer{text-align:center;color:#718077;font-size:11px;padding:4px 10px 25px}
     <div><select id="unitSelect" style="width:100%;padding:13px;border:1px solid #ccd6d0;border-radius:10px;font:15px Tahoma;background:white">
       <option value="">انتخاب کنید...</option>
       <option value="UR">UR</option>
-      <option value="ELK">ELK
-</option>
+      <option value="ELK">ELK</option>
       <option value="MEK">MEK</option>
       <option value="KLTE">KLTE</option>
       <option value="LOJ">LOJ</option>
@@ -73,7 +72,7 @@ footer{text-align:center;color:#718077;font-size:11px;padding:4px 10px 25px}
     <div class="stat"><strong>500 KB</strong><span>حداکثر حجم هر عکس</span></div>
   </div>
   <label class="capture">
-    <button class="primary" type="button">📷 گرفتن عکس</button>
+    <button class="primary" type="button" id="captureBtn">📷 گرفتن عکس</button>
     <input id="camera" type="file" accept="image/*" capture="environment">
   </label>
   <div id="status" aria-live="polite">ابتدا نام واحد را انتخاب کنید.</div>
@@ -151,7 +150,9 @@ $('setUnit').onclick=async()=>{
  const selected=$('unitSelect').value;
  const v=cleanUnit(selected==='OTHER'?$('customUnit').value:selected);
  if(!selected || !v){alert('لطفاً یک واحد از فهرست انتخاب کنید و در صورت انتخاب «سایر»، نام آن را وارد کنید.');return;}
- currentUnit=v;await refresh();$('status').textContent='واحد فعال: '+v+' — آماده عکاسی هستید.';
+ currentUnit=v;await refresh();
+ $('status').textContent='واحد فعال: '+v+' — آماده عکاسی هستید.';
+ $('captureBtn').textContent='📷 گرفتن عکس واحد فعال: '+v;
 };
 $('camera').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
