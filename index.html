@@ -96,7 +96,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
 </style>
 </head>
 <body>
-<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار</p></div></header>
+<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۵</p></div></header>
 <main>
 <div class="screen on" id="s-shot">
 <div class="finder"><strong id="activeUnit">—</strong><span id="activeHint">هنوز واحدی انتخاب نشده</span></div>
@@ -131,8 +131,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
   </div>
   <label class="capture">
     <button class="primary" type="button" id="captureBtn" aria-label="گرفتن عکس">📷</button>
-    <input id="camera" type="file" accept="image/*" capture="environment">
-  </label>
+      </label>
   <div class="shot">گرفتن عکس</div>
   <div id="status" aria-live="polite"></div>
 </section>
@@ -236,13 +235,7 @@ async function store(file){
  await refresh();
  return name;
 }
-$('camera').addEventListener('change',async e=>{
- const file=e.target.files&&e.target.files[0];if(!file)return;
- if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');e.target.value='';return;}
- try{await store(file);}catch(err){alert('خطا در ثبت عکس: '+err.message);$('status').textContent='ثبت عکس انجام نشد.';}
- e.target.value='';
-});
-let stream=null,opening=false,busy=false,torchOn=false,useNative=!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+let stream=null,opening=false,busy=false,torchOn=false;
 function closeCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;torchOn=false;$('cam').hidden=true;}
 async function openCam(){
  if(opening||stream)return;opening=true;
@@ -250,13 +243,13 @@ async function openCam(){
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});
   $('video').srcObject=stream;$('cam').hidden=false;$('camInfo').textContent='واحد '+currentUnit;
   const t=stream.getVideoTracks()[0];$('torch').hidden=!(t.getCapabilities&&t.getCapabilities().torch);
- }catch(err){useNative=true;alert('دوربین داخل برنامه باز نشد. دوباره دکمه دوربین را بزنید تا دوربین گوشی باز شود.');}
+ }catch(err){closeCam();alert('دوربین باز نشد ('+err.name+'). اجازه دوربین را بررسی کنید و سایت را در Chrome یا Safari باز کنید.');}
  opening=false;
 }
-$('camera').addEventListener('click',e=>{
- if(!currentUnit){e.preventDefault();alert('ابتدا یک واحد را انتخاب کنید.');return;}
- if(!useNative){e.preventDefault();openCam();}
-});
+$('captureBtn').onclick=()=>{
+ if(!currentUnit){alert('ابتدا یک واحد را انتخاب کنید.');return;}
+ openCam();
+};
 $('shutter').onclick=async()=>{
  const v=$('video');if(busy||!v.videoWidth)return;busy=true;$('shutter').disabled=true;
  try{
@@ -306,7 +299,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
+      navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
         .then(reg => console.log('SW registered:', reg.scope))
         .catch(err => console.error('SW registration failed:', err));
     });
