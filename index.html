@@ -104,10 +104,11 @@ nav button.on{color:var(--orange);background:var(--s2)}
 .urow{flex-wrap:wrap}.urow b{flex:1;min-width:0}
 .urow input[type=text]{flex:0 0 100%;direction:rtl;text-align:right;height:42px;font-size:14px}
 .finder #activeHint{font-size:16px;font-weight:700;color:var(--ink);max-width:82%;text-align:center;line-height:1.6;overflow-wrap:anywhere}
+#clearAll{width:100%;margin-top:9px;background:#8f2a21;border-color:#8f2a21;color:#fff}
 </style>
 </head>
 <body>
-<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۷</p></div></header>
+<header><img src="./icon-192.png" alt=""><div><h1>عکاسی و مستندسازی واحدها</h1><p>ثبت آفلاین عکس‌ها با نام و شماره خودکار · نسخه ۸</p></div></header>
 <main>
 <div class="screen on" id="s-shot">
 <div class="finder"><strong id="activeUnit">—</strong><span id="activeHint">هنوز واحدی انتخاب نشده</span></div>
@@ -157,6 +158,7 @@ nav button.on{color:var(--orange);background:var(--s2)}
 <section class="card">
   <h2>مدیریت اطلاعات</h2>
   <button class="danger" id="clearUnit">حذف تمام عکس‌های این واحد</button>
+  <button type="button" class="danger" id="clearAll">حذف همه عکس‌های همه واحدها</button>
 </section>
 <footer>این برنامه بدون اینترنت کار می‌کند. اطلاعات تا زمان پاک‌کردن داده‌های مرورگر روی همین گوشی می‌ماند.</footer>
 </div>
@@ -320,6 +322,15 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===b.dataset.s));
  scrollTo(0,0);
 });
+$('clearAll').onclick=async()=>{
+ const n=(await allPhotos()).length;
+ if(!n){alert('عکسی برای حذف وجود ندارد.');return;}
+ if(!confirm('همه '+n+' عکسِ همه واحدها حذف شوند؟ اگر خروجی ZIP نگرفته‌اید، اول انصراف بزنید.'))return;
+ if(!confirm('این کار برگشت‌پذیر نیست. مطمئن هستید؟'))return;
+ await new Promise((resolve,reject)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).clear();t.oncomplete=resolve;t.onerror=()=>reject(t.error);});
+ await refresh();$('status').textContent='همه عکس‌ها حذف شدند.';
+ alert(n+' عکس حذف شد.');
+};
 (async()=>{try{db=await openDB();await loadUnits();await refresh();}catch(e){$('status').textContent='مرورگر اجازه ذخیره‌سازی محلی را نداد. لطفاً فایل را با Chrome باز کنید.';}})();
 </script>
 <script>
