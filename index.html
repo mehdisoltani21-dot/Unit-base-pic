@@ -26,7 +26,7 @@ button{border:0;border-radius:11px;padding:13px 15px;font: bold 14px Tahoma;curs
 .stats{display:flex;gap:10px}.stat{flex:1;background:#edf3ef;border-radius:10px;padding:12px;text-align:center}
 .stat strong{display:block;font-size:23px;color:var(--green)}.stat span{font-size:11px;color:#52645a}
 .note{font-size:12px;line-height:1.9;color:#52645a;margin:10px 0 0}
-#status{font-size:13px;line-height:1.8;margin-top:10px;color:var(--green)}
+#status{font-size:13px;line-height:1.8;margin-top:10px;color:var(--green);min-height:0}
 #photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .photo{border:1px solid #e1e8e3;border-radius:11px;overflow:hidden;background:white}
 .photo img{width:100%;height:135px;object-fit:cover;display:block;background:#e8eeea}
@@ -74,7 +74,7 @@ footer{text-align:center;color:#718077;font-size:11px;padding:4px 10px 25px}
     <button class="primary" type="button" id="captureBtn">📷 گرفتن عکس</button>
     <input id="camera" type="file" accept="image/*" capture="environment">
   </label>
-  <div id="status" aria-live="polite">ابتدا نام واحد را انتخاب کنید.</div>
+  <div id="status" aria-live="polite"></div>
 </section>
 <section class="card">
   <h2>خروجی و انتقال به کامپیوتر</h2>
@@ -85,12 +85,11 @@ footer{text-align:center;color:#718077;font-size:11px;padding:4px 10px 25px}
 </section>
 <section class="card">
   <h2>عکس‌های ثبت‌شده <span id="unitTitle" style="font-weight:normal;color:#66776d"></span></h2>
-  <div id="photos"><div class="empty">هنوز عکسی ثبت نشده است.</div></div>
+  <div id="photos"></div>
 </section>
 <section class="card">
   <h2>مدیریت اطلاعات</h2>
   <button class="danger" id="clearUnit">حذف تمام عکس‌های این واحد</button>
-  <p class="note">حذف عکس‌ها برگشت‌پذیر نیست. قبل از پاک‌کردن، از عکس‌ها خروجی ZIP بگیرید.</p>
 </section>
 </main>
 <footer>این برنامه بدون اینترنت کار می‌کند. اطلاعات تا زمان پاک‌کردن داده‌های مرورگر روی همین گوشی می‌ماند.</footer>
@@ -114,7 +113,7 @@ async function refresh(){
  $('next').textContent=pad(list.length?Math.max(...list.map(p=>p.seq))+1:1);
  $('unitTitle').textContent=currentUnit?'— '+currentUnit:'';
  const box=$('photos');box.innerHTML='';
- if(!list.length){box.innerHTML='<div class="empty">برای این واحد هنوز عکسی ثبت نشده است.</div>';return;}
+ if(!list.length){return;}
  list.sort((a,b)=>b.seq-a.seq);
  for(const p of list){
   const card=document.createElement('div');card.className='photo';
@@ -148,7 +147,6 @@ $('setUnit').onclick=async()=>{
  const v=cleanUnit(selected==='OTHER'?$('customUnit').value:selected);
  if(!selected || !v){alert('لطفاً یک واحد از فهرست انتخاب کنید و در صورت انتخاب «سایر»، نام آن را وارد کنید.');return;}
  currentUnit=v;await refresh();
- $('status').textContent='واحد فعال: '+v+' — آماده عکاسی هستید.';
  $('captureBtn').textContent='📷 گرفتن عکس واحد فعال: '+v;
 };
 $('camera').addEventListener('change',async e=>{
