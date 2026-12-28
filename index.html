@@ -119,6 +119,10 @@ html[data-theme=light]{--body:#fff;--ink:#2a2118;--mute:#6f6254;--bg:#f5f0e8;--c
 html[data-theme=light] nav button.on{color:#8a5200}
 html[data-theme=light] #unitTitle{color:var(--mute)}
 header{color:var(--ink)}
+#noteBox{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px 16px}
+#noteBox>div{width:100%;max-width:420px;background:var(--card);color:var(--ink);border-radius:12px;padding:14px;display:grid;gap:10px;direction:rtl}
+#noteBox textarea,.photo textarea.note{font:16px Vazirmatn,Tahoma;direction:rtl;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;resize:vertical;box-sizing:border-box}
+.photo textarea.note{width:calc(100% - 16px);margin:0 8px 8px}
 </style>
 </head>
 <body>
@@ -213,6 +217,17 @@ function openDB(){return new Promise((resolve,reject)=>{
 });}
 function allPhotos(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 function savePhoto(p){return new Promise((resolve,reject)=>{const r=db.transaction(STORE,'readwrite').objectStore(STORE).add(p);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function setNote(id,note){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,'readwrite'),s=t.objectStore(STORE),r=s.get(id);r.onsuccess=()=>{if(r.result)s.put({...r.result,note});};t.oncomplete=resolve;t.onerror=t.onabort=()=>reject(t.error);});}
+function askNote(id,name){return new Promise(done=>{
+ const box=document.createElement('div');box.id='noteBox';
+ box.innerHTML='<div><b></b><textarea rows="3" maxlength="300" placeholder="متن این عکس (اختیاری)"></textarea><button type="button" class="primary">ذخیره متن</button><button type="button" class="secondary">بدون متن</button></div>';
+ box.querySelector('b').textContent=name;
+ const [ok,skip]=box.querySelectorAll('button'),input=box.querySelector('textarea');
+ const close=()=>{box.remove();done();};
+ ok.onclick=async()=>{try{await setNote(id,input.value.trim());await refresh();close();}catch(e){alert('ذخیره متن ممکن نشد.');}};
+ skip.onclick=close;
+ document.body.append(box);input.focus();
+});}
 function deletePhoto(id){return new Promise((resolve,reject)=>{const r=db.transaction(STORE,'readwrite').objectStore(STORE).delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
 function cleanUnit(s){return s.trim().replace(/[^\p{L}\p{N}_-]/gu,'_').replace(/_+/g,'_').slice(0,30);}
 function pad(n){return String(n).padStart(3,'0');}
@@ -249,7 +264,9 @@ function renderGallery(all){
   const meta=document.createElement('div');meta.className='meta';meta.innerHTML='<b>'+p.name+'</b><small>'+Math.round(p.blob.size/1024)+' KB</small>';
   const del=document.createElement('button');del.className='danger';del.textContent='حذف عکس';
   del.onclick=async()=>{if(confirm('این عکس حذف شود؟')){await deletePhoto(p.id);await refresh();}};
-  card.append(img,meta,del);box.append(card);
+  const note=document.createElement('textarea');note.className='note';note.rows=2;note.maxLength=300;note.placeholder='افزودن متن...';note.value=p.note||'';note.setAttribute('aria-label','متن '+p.name);
+  note.oninput=()=>{p.note=note.value;setNote(p.id,note.value).catch(()=>alert('ذخیره متن ممکن نشد.'));};
+  card.append(img,meta,note,del);box.append(card);
  }
 }
 async function compressImage(file){
@@ -271,12 +288,12 @@ async function store(file){
  $('status').textContent='در حال آماده‌سازی و فشرده‌سازی عکس...';
  const unit=currentUnit,blob=await compressImage(file),list=(await allPhotos()).filter(p=>p.unit===unit);
  const seq=list.length?Math.max(...list.map(p=>p.seq))+1:1,name=unit+'-'+pad(seq)+'.jpg';
- await savePhoto({unit,seq,name,blob,createdAt:new Date().toISOString()});
+ lastId=await savePhoto({unit,seq,name,blob,note:'',createdAt:new Date().toISOString()});
  $('status').textContent='ثبت شد: '+name+' ('+Math.round(blob.size/1024)+' KB)';
  await refresh();
  return name;
 }
-let stream=null,opening=false,busy=false,torchOn=false;
+let lastId=null,stream=null,opening=false,busy=false,torchOn=false;
 function closeCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;torchOn=false;$('cam').hidden=true;}
 async function openCam(){
  if(opening||stream)return;opening=true;
@@ -299,6 +316,7 @@ $('shutter').onclick=async()=>{
   const shot=await new Promise(r=>c.toBlob(r,'image/jpeg',.97));
   const name=await store(shot);$('camInfo').textContent='ذخیره شد: '+name;
   if(navigator.vibrate)navigator.vibrate(40);
+  await askNote(lastId,name);
  }catch(err){alert('خطا در ثبت عکس: '+err.message);}
  busy=false;$('shutter').disabled=false;
 };
@@ -310,6 +328,11 @@ function u16(n){return [n&255,(n>>>8)&255];}function u32(n){return [n&255,(n>>>8
 async function makeZip(items,filename){
  if(!items.length){alert('عکسی برای خروجی گرفتن وجود ندارد.');return;}
  const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+ if(items.some(p=>p.note)){
+  const q=s=>'"'+String(s).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
+  const csv='\ufeff'+['فایل,واحد,متن',...items.map(p=>[p.name,p.unit,p.note||''].map(q).join(','))].join('\r\n');
+  items=[...items,{name:'notes.csv',blob:new Blob([csv])}];
+ }
  for(const p of items){
   const name=enc.encode(p.name),data=new Uint8Array(await p.blob.arrayBuffer()),crc=crc32(data);
   const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...name]);
