@@ -221,7 +221,7 @@ function setNote(id,note){return new Promise((resolve,reject)=>{const t=db.trans
 function askNote(id,name){return new Promise(done=>{
  const box=document.createElement('div');box.id='noteBox';
  box.innerHTML='<div><b></b><textarea rows="3" maxlength="300" placeholder="متن این عکس (اختیاری)"></textarea><button type="button" class="primary">ذخیره متن</button><button type="button" class="secondary">بدون متن</button></div>';
- box.querySelector('b').textContent=name;
+ box.querySelector('b').textContent='نوت '+name.replace(/\.jpg$/,'');
  const [ok,skip]=box.querySelectorAll('button'),input=box.querySelector('textarea');
  const close=()=>{box.remove();done();};
  ok.onclick=async()=>{try{await setNote(id,input.value.trim());await refresh();close();}catch(e){alert('ذخیره متن ممکن نشد.');}};
@@ -328,9 +328,9 @@ function u16(n){return [n&255,(n>>>8)&255];}function u32(n){return [n&255,(n>>>8
 async function makeZip(items,filename){
  if(!items.length){alert('عکسی برای خروجی گرفتن وجود ندارد.');return;}
  const enc=new TextEncoder(),parts=[],central=[];let offset=0;
- if(items.some(p=>p.note)){
+ {
   const q=s=>'"'+String(s).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
-  const csv='\ufeff'+['فایل,واحد,متن',...items.map(p=>[p.name,p.unit,p.note||''].map(q).join(','))].join('\r\n');
+  const csv='\ufeff'+['شماره,نوت',...[...items].sort((a,b)=>a.unit.localeCompare(b.unit)||a.seq-b.seq).map(p=>[p.name.replace(/\.jpg$/,''),p.note||''].map(q).join(','))].join('\r\n');
   items=[...items,{name:'notes.csv',blob:new Blob([csv])}];
  }
  for(const p of items){
