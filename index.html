@@ -184,6 +184,7 @@ header{color:var(--ink)}
     <select id="exportSelect"></select>
     <button class="secondary" id="exportUnit">دریافت ZIP واحد انتخاب‌شده</button>
     <button class="secondary" id="exportAll">دریافت ZIP همه واحدها</button>
+<button class="secondary" id="exportReport">دریافت گزارش همه واحدها (عکس و متن)</button>
   </div>
 </section>
 <section class="card">
@@ -222,7 +223,7 @@ function setNote(id,note){return new Promise((resolve,reject)=>{const t=db.trans
 function askNote(name){return new Promise(done=>{
  const box=document.createElement('div');box.id='noteBox';
  box.innerHTML='<div><b></b><textarea rows="3" maxlength="300" placeholder="شرح یا توضیحات این عکس را وارد کنید (اجباری)"></textarea><button type="button" class="primary" disabled>ذخیره</button></div>';
- box.querySelector('b').textContent='توضیحات عکس '+name.replace(/\\.jpg$/,'');
+ box.querySelector('b').textContent='توضیحات عکس '+name.replace(/\.jpg$/,'');
  const ok=box.querySelector('button'),input=box.querySelector('textarea');
  input.addEventListener('input',()=>{ok.disabled=!input.value.trim();});
  ok.onclick=()=>{const note=input.value.trim();if(note){box.remove();done(note);}};
@@ -346,6 +347,27 @@ async function makeZip(items,filename){
  const centralSize=central.reduce((s,a)=>s+a.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(items.length),...u16(items.length),...u32(centralSize),...u32(offset),...u16(0)]);
  const blob=new Blob([...parts,...central,end],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dataUrl=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(blob);});
+async function makeReport(){
+ const all=(await allPhotos()).sort((a,b)=>a.unit.localeCompare(b.unit)||a.seq-b.seq);
+ if(!all.length){alert('هنوز عکسی ثبت نشده است.');return;}
+ const units=[...new Set(all.map(p=>p.unit))],body=[];
+ for(let i=0;i<units.length;i++){
+  const list=all.filter(p=>p.unit===units[i]),pics=[],notes=[];
+  for(const p of list){
+   const code=esc(p.name.replace(/\.jpg$/,''));
+   pics.push(`<figure><img src="${await dataUrl(p.blob)}" alt="${code}"><figcaption>${code}</figcaption></figure>`);
+   notes.push(`<li><b>${code}</b><p>${esc(p.note)||'بدون متن'}</p></li>`);
+  }
+  body.push(`<section id="u${i}"><h2>${esc(units[i])} <small>${list.length} عکس</small></h2><input type="radio" name="v${i}" id="p${i}" class="p"><label for="p${i}">عکس</label><input type="radio" name="v${i}" id="t${i}" class="t"><label for="t${i}">متن</label><div class="pics">${pics.join('')}</div><ul class="notes">${notes.join('')}</ul></section>`);
+ }
+ const css='body{font-family:Tahoma,sans-serif;background:#eef0f2;color:#1c232b;margin:0;line-height:1.7}header{background:#232a32;color:#fff;padding:20px;border-bottom:4px solid #f57c1f}h1{font-size:20px;margin:0 0 10px}nav a{display:inline-block;color:#fff;border:1px solid #66707b;border-radius:20px;padding:4px 14px;margin:0 0 6px 6px;text-decoration:none}main{max-width:900px;margin:auto;padding:12px}section{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}h2{font-size:18px;margin:0 0 10px}small{font-size:12px;color:#6b7580}input{position:absolute;opacity:0}label{display:inline-block;min-width:110px;text-align:center;padding:10px;border:1px solid #f57c1f;border-radius:8px;margin-left:8px;cursor:pointer}input:checked+label{background:#f57c1f;color:#fff}input:focus-visible+label{outline:3px solid #232a32}.pics,.notes{display:none}.p:checked~.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}.t:checked~.notes{display:block;margin-top:12px;padding:0;list-style:none}figure{margin:0}img{width:100%;border-radius:8px;display:block}figcaption,b{direction:ltr;display:block;text-align:left;font-size:13px}li{border-bottom:1px solid #dde1e5;padding:8px 0}p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}';
+ const nav=units.map((u,i)=>`<a href="#u${i}">${esc(u)}</a>`).join('');
+ const html=`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>گزارش واحدها</title><style>${css}</style></head><body><header><h1>گزارش عکس و متن واحدها — ${new Date().toLocaleDateString('fa-IR')}</h1><nav>${nav}</nav></header><main>${body.join('')}</main></body></html>`;
+ const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=document.createElement('a');a.href=url;a.download='report.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$('exportReport').onclick=()=>makeReport().catch(()=>alert('ساخت گزارش ممکن نشد.'));
 $('exportUnit').onclick=async()=>{const u=$('exportSelect').value;if(!u){alert('ابتدا واحد را از لیست انتخاب کنید.');return;}await makeZip((await allPhotos()).filter(p=>p.unit===u),u+'_photos.zip');};
 $('exportAll').onclick=async()=>{const a=await allPhotos();await makeZip(a,'all_units_photos.zip');};
 $('clearUnit').onclick=async()=>{
