@@ -186,6 +186,9 @@ header{color:var(--ink)}
     <select id="exportSelect"></select>
     <button class="secondary" id="exportUnit">دریافت ZIP واحد انتخاب‌شده</button>
     <button class="secondary" id="exportAll">دریافت ZIP همه واحدها</button>
+<button class="secondary" id="transferOut">خروجی برای انتقال به گوشی دیگر</button>
+<button class="secondary" id="transferIn">ورود اطلاعات از گوشی دیگر</button>
+<input type="file" id="transferFile" accept=".apw,application/octet-stream" hidden>
 <input type="text" id="rNo" placeholder="شماره گزارش" style="direction:rtl;text-align:right">
 <button class="secondary" id="exportReport">دریافت گزارش همه واحدها (عکس و آیتم‌های نامنطبق)</button>
   </div>
@@ -388,6 +391,35 @@ async function makeReport(){
 }
 $('exportReport').onclick=()=>makeReport().catch(()=>alert('ساخت گزارش ممکن نشد.'));
 $('exportUnit').onclick=async()=>{const u=$('exportSelect').value;if(!u){alert('ابتدا واحد را از لیست انتخاب کنید.');return;}await makeZip((await allPhotos()).filter(p=>p.unit===u),u+'_photos.zip');};
+const photoKey=p=>p.uid||p.createdAt+'|'+p.blob.size;
+$('transferOut').onclick=async()=>{try{
+ const all=(await allPhotos()).sort((a,b)=>a.unit.localeCompare(b.unit)||a.seq-b.seq);
+ if(!all.length){alert('هنوز عکسی ثبت نشده است.');return;}
+ const parts=[JSON.stringify({app:'unit-photos',v:1,desc})+'\n'];
+ for(const p of all)parts.push(JSON.stringify({uid:photoKey(p),unit:p.unit,seq:p.seq,note:p.note||'',createdAt:p.createdAt,data:await dataUrl(p.blob)})+'\n');
+ const url=URL.createObjectURL(new Blob(parts,{type:'application/octet-stream'})),a=document.createElement('a');
+ a.href=url;a.download='transfer-'+new Date().toISOString().slice(0,10)+'.apw';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}catch(e){alert('ساخت فایل انتقال ممکن نشد.');}};
+$('transferIn').onclick=()=>$('transferFile').click();
+$('transferFile').onchange=async()=>{const file=$('transferFile').files[0];if(!file)return;try{
+ const [head,...lines]=(await file.text()).split('\n').filter(Boolean).map(l=>JSON.parse(l));
+ if(head.app!=='unit-photos')throw 0;
+ const all=await allPhotos(),seen=new Set(all.map(photoKey)),last={},add=[];
+ for(const p of all)last[p.unit]=Math.max(last[p.unit]||0,p.seq);
+ for(const r of lines.sort((a,b)=>a.seq-b.seq)){
+  if(seen.has(r.uid))continue;seen.add(r.uid);
+  const unit=cleanUnit(r.unit),seq=last[unit]=(last[unit]||0)+1;
+  if(!unit||!/^data:image\//.test(r.data))throw 0;
+  add.push({uid:r.uid,unit,seq,name:unit+'-'+pad(seq)+'.jpg',note:String(r.note||''),createdAt:r.createdAt,blob:await(await fetch(r.data)).blob()});
+ }
+ if(add.length)await new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');for(const p of add)t.objectStore(STORE).add(p);t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error);});
+ for(const p of add)if(!units.includes(p.unit))units.push(p.unit);
+ saveUnits();
+ for(const [u,d] of Object.entries(head.desc||{}))if(!desc[u]&&d)saveDesc(u,String(d));
+ alert(add.length+' عکس وارد شد. '+(lines.length-add.length)+' عکس تکراری رد شد.');
+ location.reload();
+}catch(e){alert('ورود اطلاعات انجام نشد؛ فایل معتبر نیست یا حافظه کافی نیست.');}
+finally{$('transferFile').value='';}};
 $('exportAll').onclick=async()=>{const a=await allPhotos();await makeZip(a,'all_units_photos.zip');};
 $('clearUnit').onclick=async()=>{
  const u=$('exportSelect').value;

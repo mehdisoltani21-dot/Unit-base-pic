@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unit-base-pic-v27';
+const CACHE_NAME = 'unit-base-pic-v28';
 const URLS = ['./', './index.html', './manifest.json', './vazirmatn.woff2', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
