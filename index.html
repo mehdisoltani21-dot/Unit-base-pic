@@ -132,6 +132,8 @@ header{color:var(--ink)}
 <div id="menu" hidden>
 <label>تم برنامه</label>
 <div class="themes"><button type="button" class="secondary" data-t="dark">تیره</button><button type="button" class="secondary" data-t="light">روشن</button></div>
+<label for="rName" style="display:block;font-size:13px;font-weight:700;margin-bottom:4px">نام ارزیاب (برای گزارش)</label>
+<input type="text" id="rName" style="direction:rtl;text-align:right;width:100%;box-sizing:border-box;margin-bottom:12px">
 <button type="button" class="secondary" id="openUnits">🏭 مدیریت واحدها</button>
 <label for="maxKB">حداکثر حجم هر عکس (کیلوبایت)</label>
 <input id="maxKB" type="number" inputmode="numeric" min="50" max="3000" step="50">
@@ -184,7 +186,6 @@ header{color:var(--ink)}
     <select id="exportSelect"></select>
     <button class="secondary" id="exportUnit">دریافت ZIP واحد انتخاب‌شده</button>
     <button class="secondary" id="exportAll">دریافت ZIP همه واحدها</button>
-<input type="text" id="rName" placeholder="نام ارزیاب (برای گزارش)" style="direction:rtl;text-align:right">
 <input type="text" id="rNo" placeholder="شماره گزارش" style="direction:rtl;text-align:right">
 <button class="secondary" id="exportReport">دریافت گزارش همه واحدها (عکس و آیتم‌های نامنطبق)</button>
   </div>
@@ -455,6 +456,8 @@ function setTheme(t){
 }
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 setTheme(read('theme')==='light'?'light':'dark');
+$('rName').value=read('rName')||'';
+$('rName').oninput=()=>write('rName',$('rName').value);
 $('kbStat').textContent=maxKB+' KB';
 $('saveKB').onclick=()=>{
  const n=Math.round(Number($('maxKB').value));
