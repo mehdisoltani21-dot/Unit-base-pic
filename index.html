@@ -124,6 +124,27 @@ header{color:var(--ink)}
 #noteBox>div{width:100%;max-width:420px;background:var(--card);color:var(--ink);border-radius:12px;padding:14px;display:grid;gap:10px;direction:rtl}
 #noteBox textarea,.photo textarea.note{font:16px Vazirmatn,Tahoma;direction:rtl;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;resize:vertical;box-sizing:border-box}
 .photo textarea.note{width:calc(100% - 16px);margin:0 8px 8px}
+.card{border-radius:20px}
+#chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#chips button{min-height:64px;border-radius:16px;padding:6px;white-space:normal;line-height:1.5}
+#chips button[data-code]::after{content:attr(data-code);display:block;font-size:11px;font-weight:400;direction:ltr}
+#captureBtn,#captureBtn.primary{width:100%;height:72px;min-height:72px;border-radius:36px;font-size:30px;margin:0}
+.capture+.shot{text-align:center}
+.stat strong{color:var(--orange);font-size:28px}
+#photos{grid-template-columns:1fr}
+#photos .photo{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;border-radius:20px;padding:10px;gap:4px 10px}
+#photos .photo img{height:72px;border-radius:10px}
+#photos .photo .meta{border:0;padding:0}
+#photos .photo textarea.note,#photos .photo button{grid-column:1/-1;width:100%;margin:4px 0 0}
+#s-out .actions{grid-template-columns:1fr}
+#s-out .actions button{min-height:68px;border-radius:20px;text-align:right;padding:10px 18px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#s-out .actions button::after{display:block;font-size:12px;font-weight:400;opacity:.8}
+#s-out #exportReport{order:-1;background:var(--orange);color:#1a1208;border-color:var(--orange)}
+#exportReport::after{content:"لیست آیتم‌های نامنطبق"}
+#exportUnit::after,#exportAll::after{content:"عکس‌ها و توضیحات"}
+#transferOut::after{content:"ساخت فایل انتقال"}
+#transferIn::after{content:"ادامه‌ی شماره‌گذاری"}
+#s-out #rNo{order:-2}
 </style>
 </head>
 <body>
@@ -190,7 +211,7 @@ header{color:var(--ink)}
 <button class="secondary" id="transferIn">ورود اطلاعات از گوشی دیگر</button>
 <input type="file" id="transferFile" accept=".apw,application/octet-stream" hidden>
 <input type="text" id="rNo" placeholder="شماره گزارش" style="direction:rtl;text-align:right">
-<button class="secondary" id="exportReport">دریافت گزارش همه واحدها (عکس و آیتم‌های نامنطبق)</button>
+<button class="secondary" id="exportReport">دریافت گزارش 5S</button>
   </div>
 </section>
 <section class="card">
@@ -445,12 +466,12 @@ function renderUnits(){
  $('chips').innerHTML='';$('unitList').innerHTML='';
  if(!units.length)$('chips').textContent='از تب «واحدها» یک واحد اضافه کنید.';
  for(const u of units){
-  const c=document.createElement('button');c.type='button';c.textContent=u;c.dataset.u=u;c.classList.toggle('on',u===currentUnit);c.onclick=()=>selectUnit(u);$('chips').append(c);
+  const c=document.createElement('button');c.type='button';c.textContent=desc[u]||u;if(desc[u])c.dataset.code=u;c.dataset.u=u;c.classList.toggle('on',u===currentUnit);c.onclick=()=>selectUnit(u);$('chips').append(c);
   const row=document.createElement('div');row.className='urow';
   const name=document.createElement('b');name.textContent=u;
   const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='حذف';del.onclick=()=>removeUnit(u);
   const d=document.createElement('input');d.type='text';d.value=desc[u]||'';d.placeholder='توضیحات';d.maxLength=60;d.setAttribute('aria-label','توضیحات '+u);
-  d.oninput=()=>{saveDesc(u,d.value);if(u===currentUnit)$('activeHint').textContent=desc[u]||'واحد فعال';};
+  d.oninput=()=>{saveDesc(u,d.value);for(const b of $('chips').children)if(b.dataset.u===u){b.textContent=desc[u]||u;if(desc[u])b.dataset.code=u;else delete b.dataset.code;}if(u===currentUnit)$('activeHint').textContent=desc[u]||'واحد فعال';};
   row.append(name,del,d);$('unitList').append(row);
  }
 }
